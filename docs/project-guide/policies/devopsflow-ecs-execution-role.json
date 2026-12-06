@@ -1,0 +1,20 @@
+{
+  "RoleName": "devopsflow-ecs-execution-role",
+  "Description": "Used by ECS Fargate to pull the image from ECR and write container logs. Selected as the Task execution role in the task definition.",
+  "TrustPolicy": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "ecs-tasks.amazonaws.com"
+        },
+        "Action": "sts:AssumeRole"
+      }
+    ]
+  },
+  "InlinePolicies": {},
+  "ManagedPolicies": [
+    "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+  ]
+}

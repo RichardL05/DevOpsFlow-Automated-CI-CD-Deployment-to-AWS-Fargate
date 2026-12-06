@@ -110,7 +110,7 @@ The pipeline runs mvn -B -ntp clean verify. clean removes the earlier generated 
 
 ## 7. Install AWS CLI and attach the role
 
-In AWS IAM, create the EC2 role using ec2-trust.json under Trust relationships. Add ecr-push-pull.json, ecs-deployment.json, and ecs-task-discovery.json as inline permission policies under Permissions → Add permissions → Create inline policy → JSON. Replace account and region placeholders first, then attach the role to EC2. For this step, use AWS Console; do not run the JSON files in a shell.
+In AWS IAM, create the EC2 role from devopsflow-ec2-role.json: its TrustPolicy goes under Trust relationships, and its three InlinePolicies (ecr-push-pull, ecs-deployment, ecs-task-discovery) are added as inline permission policies under Permissions → Add permissions → Create inline policy → JSON. Replace account and region placeholders first, then attach the role to EC2. For this step, use AWS Console; do not run the JSON files in a shell.
 
 The learner installed the Ubuntu package:
 
@@ -177,7 +177,7 @@ Step 10: Place this file in the GitHub repository root beside pom.xml. Jenkins u
 
 ## 11. Create ECS resources in AWS Console
 
-File: ecs-execution-trust.json. In IAM, use this JSON as the Fargate execution role trust policy. Attach AmazonECSTaskExecutionRolePolicy under Permissions, then select this role as Task execution role in the ECS task definition. Do not attach the Jenkins permission policies to this execution role.
+File: devopsflow-ecs-execution-role.json. In IAM, use its TrustPolicy as the Fargate execution role trust policy. Attach AmazonECSTaskExecutionRolePolicy under Permissions, then select this role as Task execution role in the ECS task definition. Do not attach the Jenkins permission policies to this execution role.
 
 Create cluster devopsflow-cluster with Fargate capacity.
 
@@ -309,17 +309,14 @@ Use the files at the numbered setup steps below. Shell scripts run on the Jenkin
 | Jenkinsfile | Step 12: Run the complete build, publish, deployment, and verification pipeline |
 | Dockerfile | Step 10: Package the tested application JAR in a Java 17 container |
 | smoke_test.py | Step 14: Check health, CRUD operations, validation, and missing-task responses |
-| ec2-trust.json | Step 7: Allow EC2 to assume the Jenkins server role |
-| ecr-push-pull.json | Step 7: Allow Jenkins to authenticate, upload images, and read image details |
-| ecs-deployment.json | Step 7: Allow Jenkins to register task revisions, update the service, and pass the execution role |
-| ecs-task-discovery.json | Step 7: Allow Jenkins to find the running task and its private address |
-| ecs-execution-trust.json | Step 11: Allow ECS tasks to assume the execution role |
+| devopsflow-ec2-role.json | Step 7: The Jenkins server role: trust policy plus ecr-push-pull, ecs-deployment and ecs-task-discovery inline policies |
+| devopsflow-ecs-execution-role.json | Step 11: The Fargate execution role: trust policy plus the managed AmazonECSTaskExecutionRolePolicy |
 
 ### IAM roles explained
 
-The Jenkins EC2 role uses ec2-trust.json as its trust policy. Attach the ECR, ECS deployment, and task discovery permission policies to that role. Attach the role to the EC2 instance through Actions → Security → Modify IAM role. Jenkins then receives temporary credentials; no access keys need to be stored in the pipeline.
+The Jenkins EC2 role (devopsflow-ec2-role.json) has a TrustPolicy section for its trust policy. Attach the ECR, ECS deployment, and task discovery permission policies to that role. Attach the role to the EC2 instance through Actions → Security → Modify IAM role. Jenkins then receives temporary credentials; no access keys need to be stored in the pipeline.
 
-The Fargate execution role uses ecs-execution-trust.json and the AWS-managed AmazonECSTaskExecutionRolePolicy. Select it as the task execution role in the task definition. It lets ECS pull the image and write container logs. Create the CloudWatch log group before launch. The application itself needs no task role because it does not call AWS APIs.
+The Fargate execution role (devopsflow-ecs-execution-role.json) has its own TrustPolicy and uses the AWS-managed AmazonECSTaskExecutionRolePolicy. Select it as the task execution role in the task definition. It lets ECS pull the image and write container logs. Create the CloudWatch log group before launch. The application itself needs no task role because it does not call AWS APIs.
 
 For future reuse, replace the AWS account ID, region, GitHub URL, credential ID, resource names, and Java path wherever necessary. Permission policies must match the actual ECR repository, ECS service, cluster, and execution role. Preserve unique image tags because the ECR repository is immutable.
 

@@ -5,7 +5,7 @@ Start with the PDF in this folder. Its step numbers match the files below.
 ## Folder layout
 
 - setup/: the eight installation and verification shell scripts, steps 4–7.
-- policies/: five JSON templates for AWS IAM, steps 7 and 11.
+- policies/: two JSON files describing the two AWS IAM roles, steps 7 and 11.
 - Jenkinsfile.bootstrap: first-image pipeline, step 9.
 - Dockerfile: image recipe; put in your application repository root, step 10.
 - Jenkinsfile: full pipeline; put in your application repository root, step 12.
@@ -26,7 +26,7 @@ Do not run every installation file again on an already configured server just to
 
 ## Use the policy files
 
-In AWS IAM, use ec2-trust.json as the Jenkins EC2 role's trust relationship. Add ecr-push-pull.json, ecs-deployment.json and ecs-task-discovery.json as inline permission policies on that role. Attach the role to EC2. Use ecs-execution-trust.json for the Fargate execution role, then attach the AWS-managed AmazonECSTaskExecutionRolePolicy. See document steps 7 and 11. JSON files are not executable scripts.
+In AWS IAM there are two roles, each described in one file under policies/. devopsflow-ec2-role.json (Jenkins server): use its TrustPolicy as the trust relationship and add each of its three InlinePolicies as an inline permission policy, then attach the role to EC2. devopsflow-ecs-execution-role.json (Fargate): use its TrustPolicy and attach the AWS-managed AmazonECSTaskExecutionRolePolicy. See document steps 7 and 11. JSON files are not executable scripts.
 
 ## Bootstrap and full pipeline
 

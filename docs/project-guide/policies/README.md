@@ -1,15 +1,34 @@
 # policies
 
-AWS IAM files. IAM decides who may do what in AWS. These files are pasted into the AWS console, not run. Replace `YOUR_ACCOUNT_ID` and `YOUR_REGION` first.
+AWS IAM files, one per role. IAM decides who may do what in AWS. These files are reference documents for the AWS console and are not run as scripts. Replace `YOUR_ACCOUNT_ID` and `YOUR_REGION` first.
 
-Two roles are involved: one worn by the Jenkins server (to publish and deploy) and one worn by ECS (to pull the image and write logs).
+| File | Role | Who wears it |
+| --- | --- | --- |
+| `devopsflow-ec2-role.json` | `devopsflow-ec2-role` | The Jenkins server, so it can publish images and deploy |
+| `devopsflow-ecs-execution-role.json` | `devopsflow-ecs-execution-role` | ECS Fargate, so it can pull the image and write logs |
 
-| File | Used for |
+Each file has the same layout:
+
+| Section | Meaning |
 | --- | --- |
-| `ec2-trust.json` | Trust policy of the Jenkins server's role: lets EC2 machines use the role |
-| `ecr-push-pull.json` | Lets Jenkins log in to ECR and push or read images in the `devopsflow` repository only |
-| `ecs-deployment.json` | Lets Jenkins register task definitions, update the one ECS service, and hand the execution role to ECS |
-| `ecs-task-discovery.json` | Lets Jenkins find the running task in this cluster so it can run the health checks |
-| `ecs-execution-trust.json` | Trust policy of the ECS execution role: lets ECS tasks use it. Also attach AWS's managed `AmazonECSTaskExecutionRolePolicy`. |
+| `TrustPolicy` | Who is allowed to wear the role (EC2 machines, or ECS tasks) |
+| `InlinePolicies` | What the wearer may do, one named policy per entry |
+| `ManagedPolicies` | Ready-made AWS policies to attach |
 
-Each grants only what is needed (least privilege), and no AWS keys are stored on the server.
+## devopsflow-ec2-role
+
+| Inline policy | What it allows |
+| --- | --- |
+| `ecr-push-pull` | Log in to ECR and push or read images in the `devopsflow` repository only |
+| `ecs-deployment` | Register task definitions, update the one ECS service, and hand the execution role to ECS (`iam:PassRole`) |
+| `ecs-task-discovery` | Find the running task in this cluster so Jenkins can run its health checks |
+
+## devopsflow-ecs-execution-role
+
+No inline policies. It uses AWS's managed `AmazonECSTaskExecutionRolePolicy`, which lets ECS pull from ECR and write to CloudWatch Logs.
+
+## Using the files in the console
+
+The IAM console takes one JSON document at a time, so copy each section separately: paste `TrustPolicy` under Trust relationships, and paste the content of each `InlinePolicies` entry into Permissions, Create inline policy, JSON, using the entry's name as the policy name. Attach the managed policy by name.
+
+Each role gets only what it needs (least privilege), and no AWS keys are stored on the server.

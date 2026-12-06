@@ -6,11 +6,8 @@ PASS Bash syntax and LF line endings: setup/05-install-java-maven.sh
 PASS Bash syntax and LF line endings: setup/06-verify-java-maven.sh
 PASS Bash syntax and LF line endings: setup/07-install-aws-cli.sh
 PASS Bash syntax and LF line endings: setup/08-verify-aws-role.sh
-PASS JSON parsing and policy structure: policies/ec2-trust.json
-PASS JSON parsing and policy structure: policies/ecr-push-pull.json
-PASS JSON parsing and policy structure: policies/ecs-deployment.json
-PASS JSON parsing and policy structure: policies/ecs-execution-trust.json
-PASS JSON parsing and policy structure: policies/ecs-task-discovery.json
+PASS JSON parsing and role structure: policies/devopsflow-ec2-role.json
+PASS JSON parsing and role structure: policies/devopsflow-ecs-execution-role.json
 PASS Python syntax: scripts/smoke_test.py
 PASS embedded Bash/Python syntax: Jenkinsfile
 PASS embedded Bash/Python syntax: Jenkinsfile.bootstrap
