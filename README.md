@@ -83,23 +83,21 @@ java -jar target/devopsflow-0.0.1-SNAPSHOT.jar --server.port=8081
 
 The application listens only on localhost unless `SERVER_ADDRESS` is set. The container sets `SERVER_ADDRESS=0.0.0.0`.
 
-## Environment used
-
-The AWS resources were deleted after the project was completed, so nothing is running now. This repository keeps the code, pipeline and instructions so the setup can be rebuilt. The names below are the ones the project used.
+## Current environment
 
 - AWS region: Hyderabad (`ap-south-2`)
 - ECR repository `devopsflow`, image tags `build-<Jenkins build number>`
 - ECS cluster `devopsflow-cluster`, service `devopsflow-service`, task definition `devopsflow-task`, container `devopsflow`, one running task on port 8080
-- Jenkins ran on an EC2 server and uses the GitHub credential ID `github-devopsflow`
-- The `Jenkinsfile` contains the original account's names and IDs. To reuse the project in another AWS account, start from [`docs/project-guide/templates/`](docs/project-guide/templates/README.md) and follow [`docs/project-guide/START_HERE.md`](docs/project-guide/START_HERE.md).
+- Jenkins runs on an EC2 server and uses the GitHub credential ID `github-devopsflow`
+- The `Jenkinsfile` contains this account's names and IDs. To reuse the project in another AWS account, start from [`docs/project-guide/templates/`](docs/project-guide/templates/README.md) and follow [`docs/project-guide/START_HERE.md`](docs/project-guide/START_HERE.md).
 
-## What was verified while it was running
+## What has been verified
 
-- 22 automated tests passed.
+- 22 automated tests pass.
 - Jenkins builds started by GitHub pushes built the image, published it to ECR, deployed it to Fargate and passed the automatic API checks (for example build #3, task revision 12).
 - A deliberately broken deployment was rolled back automatically by ECS to the previous working version.
 
-These are observed results from the live run. Details are in the [implementation record](docs/implementation-record.md).
+These are observed results, not a guarantee for future builds. Details are in the [implementation record](docs/implementation-record.md).
 
 ## Limitations
 
