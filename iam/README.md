@@ -1,4 +1,4 @@
-# iam: the two AWS roles
+# IAM: The two AWS roles
 
 IAM is the part of AWS that decides who may do what. This project uses two roles. Each role has its own folder, and every JSON file in it is a complete document that can be pasted into the AWS console exactly as it is, after replacing `YOUR_ACCOUNT_ID` and `YOUR_REGION` where they appear.
 
