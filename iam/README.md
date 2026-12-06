@@ -1,6 +1,6 @@
 # iam: the two AWS roles, explained
 
-## In plain words
+## Overview
 
 AWS keeps a strict list of who is allowed to do what. Think of a building with staff badges. A badge opens only certain doors. This project uses two badges, which AWS calls **roles**:
 
