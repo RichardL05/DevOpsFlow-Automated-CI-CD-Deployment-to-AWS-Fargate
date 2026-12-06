@@ -1,128 +1,107 @@
-# DevOpsFlow — Automated CI/CD Deployment to AWS Fargate
+# DevOpsFlow: automatic deployment of a task API to AWS
 
-A learning project that automatically delivers a simple Java to-do API to AWS. Use the AWS Console to set up and inspect resources; Jenkins runs the deployment commands for you.
+DevOpsFlow is a small web service (a to-do list API) together with an **automatic delivery pipeline**. When someone pushes a change to the `main` branch on GitHub, the pipeline tests the code, packages it, uploads it to AWS and starts the new version, with no manual steps.
 
-## How it works
+You do not need DevOps experience to read this page. Plain-language explanations of the technical terms are included.
 
-**Push to GitHub main → Jenkins → Maven build and tests → Docker image → Amazon ECR → ECS Fargate → automatic API checks**
+## The two halves of the project
 
+1. **The application** is a Java program that lets you create, list, update and delete tasks over HTTP (for example "Buy milk", status `TODO`). It lives in [`src/`](src/README.md).
+2. **The delivery pipeline** is the set of files and tools that move the application from GitHub to a running server on AWS. It is defined in the [`Jenkinsfile`](Jenkinsfile) and the [`Dockerfile`](Dockerfile), and explained in [`docs/`](docs/README.md).
 
-| Tool | Its job |
+## What happens when code is pushed
+
+```
+GitHub (push to main)
+   -> Jenkins (automation server) starts a build
+   -> Maven compiles the code and runs the 22 automated tests
+   -> Docker packages the application into an image
+   -> Amazon ECR (private image storage) stores the image
+   -> Amazon ECS on Fargate starts the new version
+   -> Jenkins checks that the running API is healthy and correct
+```
+
+| Tool | What it is, in plain words |
 | --- | --- |
-| GitHub | Stores code and notifies Jenkins about pushes |
-| Maven | Builds the Java application and runs tests |
-| Jenkins | Runs the steps in Jenkinsfile automatically |
-| Docker | Packages the application |
-| ECR | Stores versioned images |
-| ECS Fargate | Runs the application without managing application servers |
-| AWS Console | Lets you view images, deployments, tasks, networking, and logs |
+| GitHub | Stores the code and tells Jenkins when something changes |
+| Jenkins | A robot that follows the steps written in the `Jenkinsfile` |
+| Maven | Builds the Java program and runs its tests |
+| Docker | Packs the program and everything it needs into one portable box (an "image") |
+| Amazon ECR | A private shelf in AWS where the images are kept, each labelled `build-<number>` |
+| Amazon ECS with Fargate | AWS runs the box for you, so there are no servers to look after |
+| IAM roles | AWS permission slips that allow Jenkins and ECS to do only what they need |
 
-## Start here
+Jenkins deploys the exact image it just built, identified by its fingerprint (digest). Uploading an image to ECR by hand does **not** start a deployment.
 
-- [Complete project document with screenshots](docs/project-guide/DevOpsFlow%20%E2%80%94%20Automated%20CI-CD%20Deployment%20to%20AWS%20Fargate.pdf)
-- [Setup scripts, IAM policies, and reuse instructions](docs/project-guide/START_HERE.md)
-- [Local file validation results](docs/project-guide/VALIDATION.txt)
+## What is in this repository
 
+| Path | What it holds |
+| --- | --- |
+| [`src/`](src/README.md) | The Java application and its automated tests |
+| [`pom.xml`](pom.xml) | The Maven build file: Java 17, Spring Boot 4.1.2, dependencies |
+| [`Dockerfile`](Dockerfile) | Recipe for the container image (Java 17 runtime, runs as a non-root user, port 8080) |
+| [`Jenkinsfile`](Jenkinsfile) | The pipeline: checkout, build and test, Docker image, push to ECR, deploy to Fargate, verify |
+| [`scripts/`](scripts/README.md) | `smoke_test.py`, the end-to-end API check run after each deployment |
+| [`docs/`](docs/README.md) | Guides, the full project document with screenshots, setup scripts and AWS permission files |
+| `.dockerignore`, `.gitignore`, `.gitattributes` | Keep unneeded files out of the image, out of Git, and keep line endings consistent |
 
-Follow the [beginner console guide](docs/beginner-guide.md). Learn the existing stages before adding features.
+## Using the API
 
-For a normal change:
-1. Edit the code in a feature branch and open a pull request to main.
-2. Review and merge the pull request.
-3. Watch the automatically triggered Jenkins build.
-4. Inspect the new image in ECR and the deployment in ECS Console.
-5. Confirm Jenkins reports successful API checks.
+| Method | Path | Success | Behaviour |
+| --- | --- | --- | --- |
+| POST | `/api/tasks` | 201 | Create a task; the ID is generated; status defaults to `TODO` |
+| GET | `/api/tasks` | 200 | List all tasks sorted by ID |
+| GET | `/api/tasks/{id}` | 200 | Fetch one task |
+| PUT | `/api/tasks/{id}` | 200 | Replace the title, description and status |
+| DELETE | `/api/tasks/{id}` | 204 | Delete a task |
+| GET | `/actuator/health` | 200 | Reports whether the application is healthy |
 
-Jenkins deploys the image it builds and publishes, using its exact digest. **Uploading an image directly to ECR does not trigger deployment in this setup.** No EventBridge image-upload trigger has been configured.
+- `title` is required and cannot be blank. `description` is optional.
+- Status must be exactly `TODO`, `IN_PROGRESS` or `DONE`.
+- Bad input returns 400. A missing task returns 404. Errors use the standard Problem Details JSON format.
+- Tasks are kept in memory only. They are lost when the application restarts or the container is replaced.
+- There is no login, database or web page.
 
-Every push to main, including documentation changes, currently runs the full pipeline and replaces the application task. Temporary task data is lost when the application process is replaced.
+Example, with the application running locally on port 8081:
 
-## What is already verified
+```bash
+curl -i -X POST http://127.0.0.1:8081/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Buy milk","description":"Two litres"}'
 
-- Rebuilt environment: Jenkins build #2 loaded the Jenkinsfile from GitHub, deployed `devopsflow-task:11` to Fargate, and passed automatic health and API smoke checks. Rebuilt Jenkins build #3 was triggered by a GitHub push, deployed task revision 12, passed API checks, and finished SUCCESS.
-- 22 Java automated tests passed; runtime CRUD, validation, and health checks passed.
-- GitHub-triggered Jenkins builds #11 and #12 finished SUCCESS.
-- Jenkins built images, published to ECR, deployed to Fargate, and checked the running API automatically.
-- A deliberately missing image caused ECS startup failures; ECS automatically rolled back from task revision 6 to revision 5.
-- The recovered application passed API smoke checks.
+curl -i http://127.0.0.1:8081/api/tasks
+```
 
-These are observed results, not a guarantee that future builds pass. See the [implementation record](docs/implementation-record.md) for evidence and historical details.
+## Running it on your own computer (optional)
 
-## Current learning environment
-
-- Region: Hyderabad (`ap-south-2`)
-- Repository: `RichardL05/DevOpsFlow-Automated-CI-CD-Deployment-to-AWS-Fargate`; branch: `main`
-- Jenkins credential ID: `github-devopsflow`
-- ECR repository: `devopsflow`; image tags: `build-<Jenkins build number>`
-- ECS cluster: `devopsflow-cluster`
-- ECS service: `devopsflow-service`
-- Task definition family: `devopsflow-task`; container: `devopsflow`
-- Container port: 8080; one desired task
-- Java 17 / Spring Boot 4.1.2 application; Jenkins runtime uses Java 21
-- Application storage is in memory. No database, login, or frontend.
-
-The Jenkinsfile contains settings for this existing AWS account and environment. Reusing the project in another account requires changing those settings and configuring its resources and permissions first.
-
-## Build locally or on the development host (optional)
-
-Requires Java 17 JDK, Maven, and Git. Run from a checkout of main:
+You need Java 17, Maven and Git.
 
 ```bash
 mvn -B -ntp clean verify
 java -jar target/devopsflow-0.0.1-SNAPSHOT.jar --server.port=8081
 ```
 
-The application binds to localhost by default. Container deployments set `SERVER_ADDRESS=0.0.0.0`. The existing pipeline runs the build and checks automatically, so these manual commands are optional learning exercises.
+The application listens only on localhost unless `SERVER_ADDRESS` is set. The container sets `SERVER_ADDRESS=0.0.0.0`.
 
-## API contract
+## Current environment
 
-| Method | Path | Success | Behaviour |
-| --- | --- | --- | --- |
-| POST | `/api/tasks` | 201 + Location header | Create a task; generated ID; default status TODO |
-| GET | `/api/tasks` | 200 | List tasks sorted by ID; empty array when none exist |
-| GET | `/api/tasks/{id}` | 200 | Retrieve a task |
-| PUT | `/api/tasks/{id}` | 200 | Replace title, description, and status; preserve ID |
-| DELETE | `/api/tasks/{id}` | 204 | Delete a task; no response body |
-| GET | `/actuator/health` | 200 when healthy | Application health without internal details |
+- AWS region: Hyderabad (`ap-south-2`)
+- ECR repository `devopsflow`, image tags `build-<Jenkins build number>`
+- ECS cluster `devopsflow-cluster`, service `devopsflow-service`, task definition `devopsflow-task`, container `devopsflow`, one running task on port 8080
+- Jenkins runs on an EC2 server and uses the GitHub credential ID `github-devopsflow`
+- The `Jenkinsfile` contains this account's names and IDs. To reuse the project in another AWS account, start from [`docs/project-guide/templates/`](docs/project-guide/templates/README.md) and follow [`docs/project-guide/START_HERE.md`](docs/project-guide/START_HERE.md).
 
-- `title` is required and must contain a non-whitespace character; surrounding whitespace is stripped.
-- `description` is optional and may be null. Omitting it in a PUT clears the description.
-- Allowed status strings are exactly `TODO`, `IN_PROGRESS`, and `DONE`.
-- POST defaults an omitted or null status to `TODO`; an explicit valid status is accepted.
-- PUT requires both a nonblank title and a non-null valid status. PATCH is not implemented.
-- Invalid JSON, invalid statuses (including numeric values), invalid IDs, and validation errors return 400.
-- Retrieve, update, and delete of a missing task return 404 with `Task not found` details.
-- Errors use Spring's RFC 9457 Problem Details (`application/problem+json`). Validation failures include an `errors` field map.
-- Health is the only exposed Actuator endpoint. Login, database persistence, pagination, and a web interface are deferred.
+## What has been verified
 
-Examples (run inside EC2 while the application is running):
+- 22 automated tests pass.
+- Jenkins builds started by GitHub pushes built the image, published it to ECR, deployed it to Fargate and passed the automatic API checks (for example build #3, task revision 12).
+- A deliberately broken deployment was rolled back automatically by ECS to the previous working version.
 
-```bash
-curl -i -X POST http://127.0.0.1:8081/api/tasks \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"Learn Docker","description":"Build my first image"}'
+These are observed results, not a guarantee for future builds. Details are in the [implementation record](docs/implementation-record.md).
 
-curl -i http://127.0.0.1:8081/api/tasks
-```
+## Limitations
 
-Use the ID from the creation response for GET, PUT, and DELETE; do not assume a fixed ID.
-
-
-## Scope and limitations
-
-- Use AWS Console for resource setup, status, logs, and troubleshooting. AWS CLI and Python inside Jenkins are automation implementation details; manual CLI use is not the normal learning workflow.
-- ECS startup-failure rollback was tested. A failing Jenkins API check marks the build failed but does not automatically roll back the service.
-- No load balancer or stable application URL: task public IPs may change after deployment.
-- Jenkins uses public HTTP on port 8080, open to all IPv4 addresses by the user's choice; authentication remains required. The API has no authentication. This is a learning setup.
-
-## Verify the GitHub trigger
-
-After starting Jenkins, push a reviewed change to `main` and check that the build says **Started by GitHub push**. A successful webhook delivery alone does not confirm that the build or deployment succeeded. If the EC2 public IP changed after stopping and starting it, update the GitHub webhook URL first.
-
-### Verify a pull request merge
-
-1. Review the proposed changes in the pull request's **Files changed** tab.
-2. Merge the pull request into `main` when ready. Opening a pull request alone does not trigger this project's main-branch deployment.
-3. In Jenkins, confirm a new build starts with **Started by GitHub push**.
-4. Check that deployment and API verification pass and the console ends with **Finished: SUCCESS**.
-5. Record the build number and deployed task revision as evidence of that run.
+- Every push to `main`, including documentation-only changes, runs the full pipeline and replaces the running task.
+- There is no load balancer, so the task's address can change after each deployment.
+- The API has no authentication. Jenkins is reachable over plain HTTP on port 8080.
+- If the post-deployment API check fails, the build is marked failed but the service is not rolled back automatically.
