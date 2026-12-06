@@ -1,6 +1,40 @@
-# iam: the two AWS roles
+# iam: the two AWS roles, explained
 
-IAM is the part of AWS that decides who may do what. This project uses two roles. Each role has its own folder, and every JSON file in it is a complete document that can be pasted into the AWS console exactly as it is, after replacing `YOUR_ACCOUNT_ID` and `YOUR_REGION` where they appear.
+## In plain words
+
+AWS keeps a strict list of who is allowed to do what. Think of a building with staff badges. A badge opens only certain doors. This project uses two badges, which AWS calls **roles**:
+
+| Badge (role) | Who wears it | What its doors allow |
+| --- | --- | --- |
+| `devopsflow-ec2-role` | The build server (it runs Jenkins, the robot that builds and ships the app) | Put the packaged app into the storage shelf (Amazon ECR) and tell the runner service (Amazon ECS) to start the new version |
+| `devopsflow-ecs-execution-role` | AWS's container runner (ECS Fargate) | Take the packaged app from the shelf, start it, and write its logbook |
+
+The app itself wears no badge, because it never talks to AWS.
+
+Each badge is described by a few small files in this folder. You can create the roles in the AWS console by following the steps below.
+
+## Words used on this page
+
+| Term | Plain meaning |
+| --- | --- |
+| Role | A set of permissions that a machine or service can put on, like a badge |
+| Policy | The written list of what a role may or may not do |
+| Trust policy | The rule about who is allowed to wear the role |
+| Permission policy | The rule about what the wearer may do |
+| Inline policy | A permission policy that lives inside one role only |
+| Action | One specific thing a role may do, for example "upload an image" |
+| Resource | The thing the action applies to, for example "only the `devopsflow` image repository" |
+| ARN | The full address of one thing in AWS |
+| Image | The packaged app, ready to run anywhere |
+| Digest | A fingerprint of the exact contents of an image |
+| ECR | AWS's private shelf for images |
+| ECS and Fargate | AWS's service that runs your image for you, with no servers to look after |
+| Task definition | The recipe for running the app: which image, how much memory, which port |
+| Temporary credentials | A password that AWS hands out for a few hours and then replaces |
+
+## The files and how to create the roles
+
+IAM is the part of AWS that decides who may do what. Each role has its own folder. Every `.json` file in it is a complete, ready-to-paste document for the AWS console. Before pasting, replace `YOUR_ACCOUNT_ID` with your 12-digit AWS account number and `YOUR_REGION` with your region code (for example `ap-south-2`).
 
 The files are numbered in the order to use them: the trust policy first, then the permission policies.
 
@@ -8,10 +42,6 @@ The files are numbered in the order to use them: the trust policy first, then th
 | --- | --- | --- |
 | `devopsflow-ec2-role` | The Jenkins server (EC2) | Lets Jenkins push images to ECR and deploy to ECS |
 | `devopsflow-ecs-execution-role` | ECS Fargate | Lets ECS pull the image from ECR and write the container's logs |
-
-Two terms:
-- A **trust policy** says who may wear the role (here: EC2 machines, or ECS tasks).
-- A **permission policy** says what the wearer may do.
 
 No AWS access keys are stored anywhere. The Jenkins server receives temporary credentials from its role automatically.
 
@@ -73,7 +103,7 @@ flowchart LR
     JK -->|"6. health and smoke test"| TASK
 ```
 
-Dotted lines show a role being worn. Solid lines show actions or traffic. The application container itself wears no role.
+How to read the diagram: dotted lines mean "this badge is being worn here". Solid lines are actions or network traffic, numbered in the order they happen. The numbered steps are: 1 upload the packaged app, 2 and 3 tell AWS which version to run, 4 AWS fetches the packaged app, 5 the app's log messages are stored, 6 Jenkins checks that the app answers correctly. The running app itself wears no badge.
 
 ## Sequence: one deployment from start to finish
 
@@ -101,9 +131,9 @@ sequenceDiagram
 
 ## How it works, step by step
 
-1. **The role is attached to the server.** AWS wraps `devopsflow-ec2-role` in an instance profile. Its trust policy lets an EC2 machine wear it.
-2. **Temporary keys appear.** The instance receives short-lived credentials from the instance metadata service. They rotate by themselves, so no AWS key is ever stored. The AWS CLI finds them automatically.
-3. **Every AWS call is checked.** AWS looks at the role's policies: is the action listed, does the resource match, is any condition met. A matching Allow lets the call through. Anything else is denied by default.
+1. **The role is attached to the server.** In the AWS console you tell AWS that the build server may wear `devopsflow-ec2-role`. The role's trust policy is what allows a server of this kind (an EC2 machine) to wear it.
+2. **Temporary passwords appear.** The server automatically receives short-lived credentials from AWS and gets new ones every few hours, so no permanent AWS password or key is stored anywhere. The AWS command-line tool that Jenkins uses finds them on its own.
+3. **Every request is checked.** For each request AWS asks: is this action in the role's list, does it apply to an allowed resource, and are any extra conditions met? If yes, it goes through. If nothing matches, AWS refuses by default.
 
 ## What each action does
 
@@ -114,8 +144,8 @@ sequenceDiagram
 | `ecr:GetAuthorizationToken` | Gives Jenkins a temporary registry password for `docker login`. It cannot be limited to one repository, so it uses `*`. |
 | `ecr:BatchCheckLayerAvailability` | Docker asks which layers ECR already has, so only new layers are uploaded. |
 | `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload` | Start, send and finish the upload of each new layer. |
-| `ecr:PutImage` | Saves the image under its tag, for example `build-12`. Refused if the tag already exists, because the repository is immutable. |
-| `ecr:DescribeImages` | Reads the image's digest (its fingerprint), which the deploy step needs. |
+| `ecr:PutImage` | Saves the image under its label, for example `build-12`. Refused if that label already exists, because labels in this repository can never be overwritten. |
+| `ecr:DescribeImages` | Reads the image's digest (its fingerprint), which the deploy step uses to run exactly this image. |
 | `ecr:DescribeRepositories` | Looks up the repository's details. The Jenkinsfile does not call it directly. |
 | `ecr:GetDownloadUrlForLayer`, `ecr:BatchGetImage` | The pull half of the policy. The pipeline itself only pushes. |
 
