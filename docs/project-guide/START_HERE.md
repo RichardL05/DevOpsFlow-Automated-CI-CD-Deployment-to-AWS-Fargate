@@ -5,14 +5,14 @@ Start with the PDF in this folder. Its step numbers match the files below.
 ## Folder layout
 
 - setup/: the eight installation and verification shell scripts, steps 4–7.
-- policies/: two JSON files describing the two AWS IAM roles, steps 7 and 11.
+- ../../iam/: the two AWS IAM roles (JSON files and instructions), steps 7 and 11.
 - Jenkinsfile.bootstrap: first-image pipeline, step 9.
 - Dockerfile: image recipe; put in your application repository root, step 10.
 - Jenkinsfile: full pipeline; put in your application repository root, step 12.
 - scripts/smoke_test.py: API verification; keep this relative path, step 14.
 - templates/: alternative pipeline copies with account, region, and GitHub URL placeholders.
 
-The root pipeline files retain the project's known account, region, repository, credential ID, Java path and resource names. For another environment use templates/ and replace YOUR_ACCOUNT_ID, YOUR_REGION, YOUR_GITHUB_USER, and YOUR_REPOSITORY before copying a pipeline to the repository root. Review retained resource names too. The JSON policies also need YOUR_ACCOUNT_ID and YOUR_REGION replaced where present. Trust policies contain service principals and need no account placeholder.
+The root pipeline files retain the project's known account, region, repository, credential ID, Java path and resource names. For another environment use templates/ and replace YOUR_ACCOUNT_ID, YOUR_REGION, YOUR_GITHUB_USER, and YOUR_REPOSITORY before copying a pipeline to the repository root. Review retained resource names too. The IAM JSON files also need YOUR_ACCOUNT_ID and YOUR_REGION replaced where present. Trust policies contain service principals and need no account placeholder.
 
 ## Run the setup files
 
@@ -26,7 +26,7 @@ Do not run every installation file again on an already configured server just to
 
 ## Use the policy files
 
-In AWS IAM there are two roles, each described in one file under policies/. devopsflow-ec2-role.json (Jenkins server): use its TrustPolicy as the trust relationship and add each of its three InlinePolicies as an inline permission policy, then attach the role to EC2. devopsflow-ecs-execution-role.json (Fargate): use its TrustPolicy and attach the AWS-managed AmazonECSTaskExecutionRolePolicy. See document steps 7 and 11. JSON files are not executable scripts.
+The two IAM roles are in the iam/ folder at the repository root, with step-by-step instructions in iam/README.md. See document steps 7 and 11. JSON files are not executable scripts.
 
 ## Bootstrap and full pipeline
 

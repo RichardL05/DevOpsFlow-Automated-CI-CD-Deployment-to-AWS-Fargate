@@ -41,6 +41,7 @@ Jenkins deploys the exact image it just built, identified by its fingerprint (di
 | [`pom.xml`](pom.xml) | The Maven build file: Java 17, Spring Boot 4.1.2, dependencies |
 | [`Dockerfile`](Dockerfile) | Recipe for the container image (Java 17 runtime, runs as a non-root user, port 8080) |
 | [`Jenkinsfile`](Jenkinsfile) | The pipeline: checkout, build and test, Docker image, push to ECR, deploy to Fargate, verify |
+| [`iam/`](iam/README.md) | The two AWS permission roles (JSON files and how to create them) |
 | [`scripts/`](scripts/README.md) | `smoke_test.py`, the end-to-end API check run after each deployment |
 | [`docs/`](docs/README.md) | Guides, the full project document with screenshots, setup scripts and AWS permission files |
 | `.dockerignore`, `.gitignore`, `.gitattributes` | Keep unneeded files out of the image, out of Git, and keep line endings consistent |
